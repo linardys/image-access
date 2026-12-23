@@ -1,0 +1,26 @@
+# Segredos
+.env
+.env.*
+!.env.example
+.dev.vars
+*.pem
+*.pfx
+*.p12
+*.jks
+*.keystore
+*chave_secreta*
+chaves de api*
+
+# Gerados / dependencias
+node_modules/
+venv/
+.venv/
+__pycache__/
+.pytest_cache/
+.wrangler/
+*.log
+
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store

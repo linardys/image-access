@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Pergunta sobre a imagem — ImageAccess AI</title>
+  <link rel="stylesheet" href="../options/options.css">
+</head>
+<body>
+  <main>
+    <h1>Pergunta sobre a última imagem</h1>
+    <p id="last-description"></p>
+    <form id="ask-form">
+      <label for="question">Sua pergunta</label>
+      <input type="text" id="question" maxlength="500" autocomplete="off" required
+             aria-describedby="question-help">
+      <p id="question-help" class="help">Exemplo: o que está escrito na placa? Pressione Enter para perguntar e Esc para fechar.</p>
+      <button type="submit" id="ask">Perguntar</button>
+      <button type="button" id="close">Fechar</button>
+    </form>
+    <div id="status" role="status" aria-live="polite" aria-atomic="true" class="status"></div>
+    <h2>Conversa</h2>
+    <ol id="conversation"></ol>
+  </main>
+  <script type="module" src="ask.js"></script>
+</body>
+</html>

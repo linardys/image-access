@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Opções — ImageAccess AI</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main>
+    <h1>ImageAccess AI — Opções</h1>
+
+    <div id="status" role="status" aria-live="polite" aria-atomic="true" class="status"></div>
+
+    <section aria-labelledby="h-consent">
+      <h2 id="h-consent">Privacidade e consentimento</h2>
+      <p>
+        Quando você pressiona o atalho, o ImageAccess AI captura <strong>somente a imagem identificada</strong>,
+        nunca a página inteira, e a <strong>envia ao Gemini, a inteligência artificial do Google</strong>, usando a
+        sua própria chave, para gerar a descrição.
+      </p>
+      <p>
+        <strong>Atenção:</strong> no plano gratuito do Gemini, o Google informa que pode usar o conteúdo enviado
+        para melhorar os produtos dele. Evite descrever imagens com informações pessoais ou sigilosas, como
+        documentos, dados bancários ou telas de trabalho. No plano pago do Google, isso não acontece.
+      </p>
+      <p>
+        No modo contextual, também são enviados o texto alternativo, a legenda e um trecho do texto da publicação.
+        Nos outros modos, apenas a imagem é enviada.
+      </p>
+      <p>
+        A imagem não é gravada em disco: fica na memória do navegador até ele ser fechado, para permitir perguntas
+        sobre a última análise. Nada é capturado sem que você acione o atalho.
+      </p>
+      <p id="consent-state"></p>
+      <button type="button" id="consent-accept">Aceitar e ativar</button>
+      <button type="button" id="consent-revoke">Revogar consentimento</button>
+    </section>
+
+    <section aria-labelledby="h-connection">
+      <h2 id="h-connection">Conexão com a inteligência artificial</h2>
+      <fieldset>
+        <legend>Como a descrição é feita</legend>
+        <div class="field">
+          <input type="radio" name="connectionMode" id="mode-gemini" value="gemini">
+          <label for="mode-gemini">Direto com o Gemini, usando a minha chave (recomendado)</label>
+        </div>
+        <div class="field">
+          <input type="radio" name="connectionMode" id="mode-servidor" value="servidor">
+          <label for="mode-servidor">Por um servidor ImageAccess (avançado)</label>
+        </div>
+      </fieldset>
+
+      <div id="group-gemini">
+        <h3>Sua chave do Gemini</h3>
+        <p id="key-state"></p>
+        <p>Como conseguir a chave, uma vez só:</p>
+        <ol>
+          <li>Ative o botão <strong>Abrir o Google AI Studio</strong>, logo abaixo. Ele abre a página de chaves em uma nova aba.</li>
+          <li>Entre com a sua conta do Google, a mesma do Gmail.</li>
+          <li>Escolha <strong>Create API key</strong>, que significa criar chave de API.</li>
+          <li>Copie a chave, volte para esta página, cole no campo "Chave do Gemini" e ative <strong>Salvar chave</strong>.</li>
+        </ol>
+        <button type="button" id="open-aistudio">Abrir o Google AI Studio</button>
+        <div class="field">
+          <label for="geminiKey">Chave do Gemini</label>
+          <input type="password" id="geminiKey" size="44" autocomplete="off" spellcheck="false"
+                 aria-describedby="key-help">
+          <p id="key-help" class="help">
+            A chave fica guardada só neste computador. Não compartilhe a chave com ninguém: ela funciona como uma senha.
+          </p>
+        </div>
+        <button type="button" id="save-key">Salvar chave</button>
+        <button type="button" id="test-key">Testar chave</button>
+        <button type="button" id="remove-key">Apagar chave</button>
+        <div class="field">
+          <label for="geminiModel">Modelo do Gemini</label>
+          <select id="geminiModel"></select>
+        </div>
+      </div>
+
+      <div id="group-servidor">
+        <h3>Servidor ImageAccess</h3>
+        <div class="field">
+          <label for="backendUrl">Endereço do servidor</label>
+          <input type="url" id="backendUrl" size="40" aria-describedby="backend-help">
+          <p id="backend-help" class="help">
+            Exemplo: http://localhost:8000 para o servidor rodando no seu computador. Para outros endereços, use HTTPS.
+          </p>
+        </div>
+        <div class="field">
+          <label for="clientToken">Token de acesso (opcional)</label>
+          <input type="password" id="clientToken" size="40" autocomplete="off">
+        </div>
+        <button type="button" id="save-service">Salvar servidor</button>
+        <button type="button" id="check-service">Verificar conexão</button>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-description">
+      <h2 id="h-description">Descrição</h2>
+      <fieldset>
+        <legend>Nível de descrição</legend>
+        <div class="field">
+          <input type="radio" name="descriptionLevel" id="level-resumido" value="resumido">
+          <label for="level-resumido">Resumido: uma frase curta</label>
+        </div>
+        <div class="field">
+          <input type="radio" name="descriptionLevel" id="level-detalhado" value="detalhado">
+          <label for="level-detalhado">Detalhado: cenário, objetos, ações e posições</label>
+        </div>
+        <div class="field">
+          <input type="radio" name="descriptionLevel" id="level-contextual" value="contextual">
+          <label for="level-contextual">Contextual: usa também a legenda e o texto da publicação</label>
+        </div>
+      </fieldset>
+      <div class="field">
+        <label for="language">Idioma da descrição</label>
+        <select id="language">
+          <option value="pt-BR">Português do Brasil</option>
+          <option value="es">Espanhol</option>
+          <option value="en">Inglês</option>
+        </select>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-general">
+      <h2 id="h-general">Funcionamento</h2>
+      <div class="field">
+        <input type="checkbox" id="enabled">
+        <label for="enabled">Extensão ativada</label>
+      </div>
+      <div class="field">
+        <input type="checkbox" id="allowProminentFallback" aria-describedby="fallback-help">
+        <label for="allowProminentFallback">Se não houver imagem no foco, usar a imagem mais visível na tela</label>
+        <p id="fallback-help" class="help">
+          Quando essa opção é usada, o anúncio avisa que a imagem foi escolhida pela visibilidade, e não pelo foco.
+        </p>
+      </div>
+      <fieldset>
+        <legend>Detalhe dos anúncios</legend>
+        <div class="field">
+          <input type="radio" name="verbosity" id="verbosity-completo" value="completo">
+          <label for="verbosity-completo">Completo: inclui observações e a situação do texto alternativo</label>
+        </div>
+        <div class="field">
+          <input type="radio" name="verbosity" id="verbosity-curto" value="curto">
+          <label for="verbosity-curto">Curto: só a descrição</label>
+        </div>
+      </fieldset>
+    </section>
+
+    <section aria-labelledby="h-shortcut">
+      <h2 id="h-shortcut">Atalhos de teclado</h2>
+      <p>Descrever a imagem em foco: <strong id="shortcut-describe">não definido</strong>.</p>
+      <p>Perguntar sobre a última imagem: <strong id="shortcut-ask">não definido</strong>.</p>
+      <p class="help">
+        O Chrome só permite alterar atalhos de extensões na página própria dele. O botão abaixo abre essa página.
+        Evite Ctrl+Shift+I (ferramentas de desenvolvedor) e Alt+Shift+I (formulário de feedback do Chrome).
+      </p>
+      <button type="button" id="open-shortcuts">Abrir página de atalhos do Chrome</button>
+    </section>
+
+    <section aria-labelledby="h-history">
+      <h2 id="h-history">Histórico</h2>
+      <div class="field">
+        <input type="checkbox" id="historyEnabled" aria-describedby="history-help">
+        <label for="historyEnabled">Guardar histórico de descrições neste computador</label>
+        <p id="history-help" class="help">Guarda a descrição, a data, o site e o resultado. Imagens nunca são guardadas.</p>
+      </div>
+      <button type="button" id="show-history">Mostrar histórico</button>
+      <button type="button" id="clear-history">Apagar histórico</button>
+      <h3 id="h-history-list" hidden>Descrições salvas</h3>
+      <ol id="history-list" aria-labelledby="h-history-list"></ol>
+    </section>
+
+    <section aria-labelledby="h-quality">
+      <h2 id="h-quality">Qualidade da captura</h2>
+      <p>
+        Sem permissão adicional, imagens hospedadas em outros domínios (como o CDN do Instagram) são capturadas
+        por recorte da tela, na resolução exibida. Com a permissão abaixo, a extensão pode baixar o arquivo
+        original, com mais qualidade. A permissão é opcional e pode ser removida a qualquer momento.
+      </p>
+      <p id="hosts-state"></p>
+      <button type="button" id="hosts-grant">Permitir download da imagem original</button>
+      <button type="button" id="hosts-revoke">Remover permissão</button>
+    </section>
+
+    <section aria-labelledby="h-debug">
+      <h2 id="h-debug">Verificação</h2>
+      <p class="help">
+        Abre a última imagem capturada (mantida apenas na memória desta sessão do navegador), para conferir se o
+        recorte corresponde à imagem correta.
+      </p>
+      <button type="button" id="show-last">Abrir última captura</button>
+      <p id="last-info"></p>
+      <img id="last-image" alt="" hidden>
+    </section>
+  </main>
+  <script type="module" src="options.js"></script>
+</body>
+</html>

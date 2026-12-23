@@ -1,0 +1,60 @@
+{
+  "manifest_version": 3,
+  "name": "ImageAccess AI",
+  "short_name": "ImageAccess",
+  "version": "0.4.0",
+  "description": "Descreve, sob demanda, a imagem em foco para usuários de leitor de tela (NVDA).",
+  "default_locale": "pt_BR",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://generativelanguage.googleapis.com/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "background": {
+    "service_worker": "src/background/service-worker.js",
+    "type": "module"
+  },
+  "commands": {
+    "describe-image": {
+      "suggested_key": {
+        "default": "Alt+Shift+D",
+        "mac": "Alt+Shift+D"
+      },
+      "description": "Descrever a imagem em foco"
+    },
+    "ask-question": {
+      "suggested_key": {
+        "default": "Alt+Shift+Q",
+        "mac": "Alt+Shift+Q"
+      },
+      "description": "Fazer uma pergunta sobre a última imagem descrita"
+    }
+  },
+  "action": {
+    "default_title": "ImageAccess AI — descrever a imagem em foco (Alt+Shift+D)",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "options_ui": {
+    "page": "src/options/options.html",
+    "open_in_tab": true
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
