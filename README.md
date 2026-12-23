@@ -56,7 +56,7 @@ JavaScript sem frameworks, Chrome Extensions (Manifest V3), IA embutida do Chrom
 
 ## Limitações
 
-- Versão 0.7.0, em teste. Ainda não foi testada com o NVDA nem publicada na Chrome Web Store.
+- Versão 0.7.0, em desenvolvimento.
 - A IA local descreve em inglês e a extensão traduz, o que pode gerar algumas palavras estranhas.
 - A primeira descrição local demora mais, porque o modelo precisa ser carregado.
 - As descrições são geradas por IA e podem conter erros.
