@@ -16,8 +16,17 @@
       <h2 id="h-consent">Privacidade e consentimento</h2>
       <p>
         Quando você pressiona o atalho, o ImageAccess AI captura <strong>somente a imagem identificada</strong>,
-        nunca a página inteira, e a <strong>envia ao Gemini, a inteligência artificial do Google</strong>, usando a
-        sua própria chave, para gerar a descrição.
+        nunca a página inteira.
+      </p>
+      <p>
+        <strong>No modo padrão, a descrição é feita no seu computador</strong> pela inteligência artificial do Chrome.
+        A imagem não é enviada pela internet, e não é preciso aceitar nada para usar.
+      </p>
+      <h3>Se você escolher o Gemini ou um servidor</h3>
+      <p>
+        Nesses modos opcionais, a imagem é <strong>enviada pela internet</strong>: ao Gemini, a inteligência artificial
+        do Google, com a sua própria chave, ou ao servidor que você configurar. Eles só funcionam depois que você
+        aceitar este termo.
       </p>
       <p>
         <strong>Atenção:</strong> no plano gratuito do Gemini, o Google informa que pode usar o conteúdo enviado
@@ -26,14 +35,14 @@
       </p>
       <p>
         No modo contextual, também são enviados o texto alternativo, a legenda e um trecho do texto da publicação.
-        Nos outros modos, apenas a imagem é enviada.
+        Nos outros níveis de descrição, apenas a imagem é enviada.
       </p>
       <p>
         A imagem não é gravada em disco: fica na memória do navegador até ele ser fechado, para permitir perguntas
         sobre a última análise. Nada é capturado sem que você acione o atalho.
       </p>
       <p id="consent-state"></p>
-      <button type="button" id="consent-accept">Aceitar e ativar</button>
+      <button type="button" id="consent-accept">Aceitar o envio pela internet</button>
       <button type="button" id="consent-revoke">Revogar consentimento</button>
     </section>
 
@@ -42,14 +51,34 @@
       <fieldset>
         <legend>Como a descrição é feita</legend>
         <div class="field">
+          <input type="radio" name="connectionMode" id="mode-local" value="local">
+          <label for="mode-local">No meu computador, sem chave e sem enviar a imagem (recomendado)</label>
+        </div>
+        <div class="field">
           <input type="radio" name="connectionMode" id="mode-gemini" value="gemini">
-          <label for="mode-gemini">Direto com o Gemini, usando a minha chave (recomendado)</label>
+          <label for="mode-gemini">Pelo Gemini, na internet, usando a minha chave</label>
         </div>
         <div class="field">
           <input type="radio" name="connectionMode" id="mode-servidor" value="servidor">
           <label for="mode-servidor">Por um servidor ImageAccess (avançado)</label>
         </div>
       </fieldset>
+
+      <div id="group-local">
+        <h3>Inteligência artificial local</h3>
+        <p id="local-state"></p>
+        <p id="local-help" class="help">
+          O download é feito uma vez só e ocupa cerca de 4 GB. O Chrome pede 22 GB livres no disco e uma placa de vídeo
+          com mais de 4 GB de memória, ou 16 GB de memória RAM. Depois disso, a descrição não usa a internet.
+        </p>
+        <button type="button" id="prepare-local" aria-describedby="local-help">Baixar inteligência artificial local</button>
+        <p><label for="local-progress">Progresso do download</label>
+          <progress id="local-progress" max="100" value="0"></progress></p>
+        <p class="help">
+          Se este computador não for compatível, a extensão lê o que a página informa sobre a imagem, como texto
+          alternativo e legenda, e avisa que não é uma descrição visual.
+        </p>
+      </div>
 
       <div id="group-gemini">
         <h3>Sua chave do Gemini</h3>
@@ -107,7 +136,7 @@
         </div>
         <div class="field">
           <input type="radio" name="descriptionLevel" id="level-detalhado" value="detalhado">
-          <label for="level-detalhado">Detalhado: cenário, objetos, ações e posições</label>
+          <label for="level-detalhado">Detalhado: cenário, objetos, ações e posições (no modo local, pode errar mais detalhes)</label>
         </div>
         <div class="field">
           <input type="radio" name="descriptionLevel" id="level-contextual" value="contextual">

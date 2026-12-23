@@ -25,6 +25,14 @@
   const SMALL_SIDE = 64;
   const BOUNDARY_SELECTOR =
     'article,[role="article"],li,figure,[role="dialog"],dialog,[role="listitem"],main,[role="main"],body';
+  // Regiões da página inteira: uma imagem aqui dentro não tem relação com o foco só por estar perto.
+  const PAGE_REGION_SELECTOR =
+    'body,main,[role="main"],header,[role="banner"],footer,[role="contentinfo"],nav,[role="navigation"],' +
+    'aside,[role="complementary"],[role="feed"],[role="list"],ul,ol';
+  // Grupos que reúnem um conteúdo só, como uma publicação ou um cartão.
+  const GROUP_SELECTOR = 'article,[role="article"],li,[role="listitem"],figure,[role="dialog"],dialog';
+  const CONTROL_SELECTOR = 'a,button,[role="button"],[role="link"],[role="img"],figure';
+  const MIN_OVERLAP = 0.5;
   const IMAGE_SELECTOR = 'img,svg,[role="img"],input[type="image"],canvas,picture';
 
   // ---------- utilidades puras (testáveis em Node) ----------
@@ -205,19 +213,37 @@
         decorative: isDecorative(el),
       };
       const score = scoreCandidate(c);
-      if (score > 0 && (!best || score > best.score)) best = { element: el, score };
+      if (score > 0 && (!best || score > best.score)) {
+        const wraps = Boolean(anchor && el !== anchor && el.contains(anchor)); // fundo atrás da âncora
+        const coverage = anchorArea ? (overlap * Math.min(anchorArea, br.width * br.height || 1)) / anchorArea : 0;
+        best = { element: el, score, overlap: wraps ? 0 : overlap, coverage: wraps ? 0 : coverage };
+      }
     }
     return best;
   }
 
-  /** Procura a imagem associada a uma âncora (foco, hover, seleção). */
+  /**
+   * Procura a imagem associada a uma âncora (foco, hover, seleção).
+   * relation: 'direta'  = é a âncora, está dentro do link/botão ou sobreposta a ele;
+   *           'grupo'   = está na mesma publicação, item de lista ou diálogo;
+   *           'proxima' = só está perto, em um bloco sem significado definido.
+   * Nunca associa imagens de regiões da página inteira (main, body, nav...).
+   */
   function findFromAnchor(anchor) {
     if (!anchor) return null;
     let container = anchor;
     for (let level = 0; level <= MAX_ANCESTOR_LEVELS && container; level++) {
       const best = evaluate(collectCandidates(container), anchor);
-      if (best) return best.element;
-      if (container.matches && container.matches(BOUNDARY_SELECTOR)) break;
+      const direct = best && (
+        best.element === anchor ||
+        (level === 0 && (container.matches(CONTROL_SELECTOR) || best.coverage >= MIN_OVERLAP)) ||
+        (level > 0 && best.overlap >= MIN_OVERLAP) ||
+        (level > 0 && container.matches('figure'))
+      );
+      if (direct) return { element: best.element, relation: 'direta' };
+      if (container.matches(PAGE_REGION_SELECTOR)) return null;
+      if (best) return { element: best.element, relation: container.matches(GROUP_SELECTOR) ? 'grupo' : 'proxima' };
+      if (container.matches(BOUNDARY_SELECTOR)) return null;
       container = container.parentElement;
     }
     return null;
@@ -242,17 +268,25 @@
       ['ponteiro', () => deepestHovered(doc)],
       ['selecao', () => selectionElement(doc)],
     ];
+    const found = [];
     for (const [method, getAnchor] of strategies) {
       const anchor = getAnchor();
       if (!anchor || /^(iframe|frame)$/i.test(anchor.tagName)) continue;
-      const el = findFromAnchor(anchor);
-      if (el) return { element: el, method, anchorInIframe };
+      const hit = findFromAnchor(anchor);
+      if (hit) found.push({ method, ...hit });
     }
+    // Uma associação direta vale mais que uma aproximada, mesmo vinda de uma estratégia posterior.
+    // Por isso, levar o mouse até a imagem com o NVDA funciona com o foco parado em outro link.
+    const hit =
+      found.find((h) => h.relation === 'direta') ||
+      found.find((h) => h.relation === 'grupo') ||
+      (options.allowProminentFallback && found.find((h) => h.relation === 'proxima'));
+    if (hit) return { element: hit.element, method: hit.method, relation: hit.relation, anchorInIframe };
     if (options.allowProminentFallback) {
       const el = findMostProminent(doc);
-      if (el) return { element: el, method: 'destaque', anchorInIframe };
+      if (el) return { element: el, method: 'destaque', relation: null, anchorInIframe };
     }
-    return { element: null, method: null, anchorInIframe };
+    return { element: null, method: null, relation: null, anchorInIframe };
   }
 
   // ---------- metadados da imagem ----------
@@ -322,7 +356,7 @@
     if (!c) return null;
     const tag = c.tagName.toLowerCase();
     const role = c.getAttribute('role');
-    return { type: tag === 'a' || role === 'link' ? 'link' : 'botao', label: (c.getAttribute('aria-label') || '').trim() };
+    return { type: tag === 'a' || role === 'link' ? 'link' : 'botao', label: truncate(c.getAttribute('aria-label') || c.textContent, 150) };
   }
 
   function truncate(s, n) {

@@ -1,5 +1,6 @@
 import { ApiError, checkHealth, validateBackendUrl } from '../shared/api-client.js';
 import { testGeminiKey } from '../shared/gemini-client.js';
+import { localStatus, prepareLocal } from '../shared/local-ai.js';
 import { Speech } from '../shared/messages.js';
 import {
   CONSENT_VERSION, GEMINI_MODELS, clearHistory, getGeminiKey, getHistory, getSettings, getTestApiBase,
@@ -23,14 +24,33 @@ for (const m of GEMINI_MODELS) {
 }
 
 function showGroups(mode) {
+  $('group-local').hidden = mode !== 'local';
   $('group-gemini').hidden = mode !== 'gemini';
   $('group-servidor').hidden = mode !== 'servidor';
+}
+
+const LOCAL_TEXT = {
+  pronto: 'Pronta para usar neste computador.',
+  baixar: 'Falta baixar. Ative o botão abaixo.',
+  incompativel: 'Este computador ou navegador não é compatível com a descrição local.',
+};
+let preparing = false;
+
+async function renderLocal(language) {
+  if (preparing) return;
+  $('local-state').textContent = 'Verificando se este computador é compatível.';
+  $('prepare-local').disabled = true;
+  $('local-progress').parentElement.hidden = true;
+  const s = await localStatus(language).catch(() => 'incompativel');
+  $('local-state').textContent = LOCAL_TEXT[s];
+  $('prepare-local').disabled = s !== 'baixar';
 }
 
 async function render() {
   const st = await getSettings();
   $(`mode-${st.connectionMode}`).checked = true;
   showGroups(st.connectionMode);
+  renderLocal(st.language);
   if (![...$('geminiModel').options].some((o) => o.value === st.geminiModel)) {
     const o = document.createElement('option');
     o.value = o.textContent = st.geminiModel;
@@ -52,8 +72,8 @@ async function render() {
   $('clientToken').value = st.clientToken;
   const ok = hasConsent(st);
   $('consent-state').textContent = ok
-    ? 'Consentimento aceito.'
-    : 'Consentimento pendente: a extensão não captura nada até você aceitar.';
+    ? 'Envio pela internet: aceito.'
+    : 'Envio pela internet: não aceito. Só a descrição no seu computador funciona.';
   $('consent-accept').disabled = ok;
   $('consent-revoke').disabled = !ok;
 
@@ -73,7 +93,7 @@ async function render() {
 $('consent-accept').addEventListener('click', async () => {
   await saveSettings({ consentVersion: CONSENT_VERSION });
   await render();
-  setStatus('Consentimento aceito. O ImageAccess AI está pronto para uso.');
+  setStatus('Envio pela internet aceito. Os modos Gemini e servidor já podem ser usados.');
 });
 
 $('consent-revoke').addEventListener('click', async () => {
@@ -101,6 +121,7 @@ for (const name of ['verbosity', 'descriptionLevel']) {
 
 $('language').addEventListener('change', async (e) => {
   await saveSettings({ language: e.target.value });
+  await renderLocal(e.target.value);
   setStatus('Idioma salvo.');
 });
 
@@ -108,9 +129,54 @@ document.querySelectorAll('input[name="connectionMode"]').forEach((r) =>
   r.addEventListener('change', async (e) => {
     await saveSettings({ connectionMode: e.target.value });
     showGroups(e.target.value);
-    setStatus(e.target.value === 'gemini' ? 'Usando o Gemini direto, com a sua chave.' : 'Usando um servidor ImageAccess.');
+    const accepted = e.target.value === 'local' || hasConsent(await getSettings());
+    setStatus(
+      {
+        local: 'Descrição no seu computador. A imagem não é enviada.',
+        gemini: 'Usando o Gemini, com a sua chave.',
+        servidor: 'Usando um servidor ImageAccess.',
+      }[e.target.value] + (accepted ? '' : ' Falta aceitar o termo de privacidade, no início desta página.')
+    );
   })
 );
+
+$('prepare-local').addEventListener('click', () => {
+  // Sem await antes de prepareLocal: o Chrome exige que o download comece no próprio clique.
+  const language = $('language').value;
+  const bar = $('local-progress');
+  let announced = 0;
+  preparing = true;
+  $('prepare-local').disabled = true;
+  bar.value = 0;
+  bar.parentElement.hidden = false;
+  setStatus('Baixando. Pode levar vários minutos. Mantenha esta página aberta.');
+  prepareLocal(language, (name, loaded) => {
+    if (name !== 'modelo') return;
+    const pct = Math.round(loaded * 100);
+    bar.value = pct;
+    if (pct < 100 && pct >= announced + 25) {
+      announced = pct - (pct % 25);
+      setStatus(`Baixando: ${announced}%.`);
+    }
+  })
+    .then((s) =>
+      setStatus(
+        {
+          pronto: 'Tudo pronto. A descrição local já pode ser usada.',
+          baixar: 'Uma parte foi baixada, mas ainda falta outra. Ative o botão de baixar novamente.',
+          incompativel: LOCAL_TEXT.incompativel,
+        }[s]
+      )
+    )
+    .catch((e) => {
+      console.warn('[ImageAccess] Falha ao baixar a IA local:', e);
+      setStatus('O download não foi concluído. Verifique a internet e o espaço em disco e tente de novo.');
+    })
+    .finally(() => {
+      preparing = false;
+      renderLocal(language);
+    });
+});
 
 $('open-aistudio').addEventListener('click', () => chrome.tabs.create({ url: 'https://aistudio.google.com/app/apikey' }));
 

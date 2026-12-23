@@ -85,6 +85,7 @@ async function geminiFetch(url, { apiKey, method = 'GET', body, timeoutMs = GEMI
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   let res;
+  let text;
   try {
     res = await fetch(url, {
       method,
@@ -94,6 +95,7 @@ async function geminiFetch(url, { apiKey, method = 'GET', body, timeoutMs = GEMI
       credentials: 'omit',
       cache: 'no-store',
     });
+    text = await res.text(); // dentro do limite de tempo: a resposta pode parar no meio
   } catch (e) {
     throw new ApiError(e && e.name === 'AbortError' ? 'TIMEOUT' : 'CONNECTION_FAILED', String(e && e.message));
   } finally {
@@ -101,7 +103,7 @@ async function geminiFetch(url, { apiKey, method = 'GET', body, timeoutMs = GEMI
   }
   let data = null;
   try {
-    data = await res.json();
+    data = JSON.parse(text);
   } catch {
     if (res.ok) throw new ApiError('INVALID_RESPONSE', 'Resposta não é JSON');
   }

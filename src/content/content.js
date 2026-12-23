@@ -35,9 +35,19 @@
     await sleep(150);
   }
 
-  function waitForLoad(img, timeoutMs) {
-    if (img.tagName.toLowerCase() !== 'img') return Promise.resolve(true);
+  /** Resolve true só se a imagem realmente carregou (evita descrever o ícone de imagem quebrada). */
+  async function waitForLoad(img, timeoutMs) {
+    if (img.tagName.toLowerCase() !== 'img') return true;
+    if (await loadEvent(img, timeoutMs)) return true;
+    if (!img.complete || img.naturalWidth !== 0) return false;
+    // SVG sem dimensões próprias também informa largura 0; decode() só falha se estiver quebrada.
+    return img.decode().then(() => true, () => false);
+  }
+
+  function loadEvent(img, timeoutMs) {
     if (img.complete && img.naturalWidth > 1) return Promise.resolve(true);
+    // Já terminou e falhou: nenhum evento novo vai chegar.
+    if (img.complete && img.currentSrc && img.naturalWidth === 0) return Promise.resolve(false);
     if (img.loading === 'lazy') img.loading = 'eager';
     return new Promise((resolve) => {
       const done = (ok) => {
@@ -46,7 +56,7 @@
         clearTimeout(t);
         resolve(ok);
       };
-      const onLoad = () => done(true);
+      const onLoad = () => done(img.naturalWidth > 1);
       const onErr = () => done(false);
       const t = setTimeout(() => done(img.naturalWidth > 1), timeoutMs);
       img.addEventListener('load', onLoad);
@@ -82,6 +92,7 @@
     return {
       ok: true,
       method: found.method,
+      relation: found.relation,
       loaded,
       info,
       alt,

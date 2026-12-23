@@ -3,7 +3,7 @@
 
 export const DESCRIBE_TIMEOUT_MS = 45000;
 export const HEALTH_TIMEOUT_MS = 8000;
-export const CLIENT = { name: 'imageaccess-chrome', version: '0.4.0' };
+export const CLIENT = { name: 'imageaccess-chrome', version: '0.7.0' };
 
 export class ApiError extends Error {
   constructor(code, message) {
@@ -53,6 +53,7 @@ async function request(baseUrl, path, { method = 'GET', token, body, timeoutMs }
   if (body) headers['Content-Type'] = 'application/json';
   if (token) headers['X-ImageAccess-Token'] = token;
   let res;
+  let text;
   try {
     res = await fetch(baseUrl + path, {
       method,
@@ -62,6 +63,7 @@ async function request(baseUrl, path, { method = 'GET', token, body, timeoutMs }
       credentials: 'omit',
       cache: 'no-store',
     });
+    text = await res.text(); // dentro do limite de tempo: a resposta pode parar no meio
   } catch (e) {
     throw new ApiError(e && e.name === 'AbortError' ? 'TIMEOUT' : 'CONNECTION_FAILED', String(e && e.message));
   } finally {
@@ -69,7 +71,7 @@ async function request(baseUrl, path, { method = 'GET', token, body, timeoutMs }
   }
   let data = null;
   try {
-    data = await res.json();
+    data = JSON.parse(text);
   } catch {
     if (res.ok) throw new ApiError('INVALID_RESPONSE', 'Resposta não é JSON');
   }

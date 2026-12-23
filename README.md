@@ -10,13 +10,16 @@ Muitas imagens na internet não têm texto alternativo, ou têm textos que não 
 
 1. A pessoa leva o foco até a imagem e aperta `Alt+Shift+D`.
 2. A extensão localiza a imagem e avalia o texto alternativo que ela já tem.
-3. A imagem é enviada ao Gemini, a inteligência artificial do Google.
+3. A inteligência artificial embutida no Chrome descreve a imagem no próprio computador. Quem preferir pode usar o Gemini, pela internet.
 4. O leitor de tela anuncia a descrição, sem tirar a pessoa de onde ela estava.
 
 Com `Alt+Shift+Q`, dá para fazer perguntas sobre a última imagem descrita.
 
 ## Recursos
 
+- **Descrição no próprio computador,** sem chave e sem enviar a imagem.
+- **Sem IA disponível,** lê o que a página informa sobre a imagem e avisa que não é uma descrição visual.
+- **Avisa quando a imagem descrita não é exatamente a do foco.**
 - **Três níveis de descrição:** resumido, detalhado e contextual, que também usa a legenda e o texto da publicação.
 - **Avaliação do texto alternativo:** diferencia o ausente, o genérico, o nome de arquivo, o automático, o muito curto e o adequado.
 - **Descrições em português, espanhol e inglês.**
@@ -24,10 +27,11 @@ Com `Alt+Shift+Q`, dá para fazer perguntas sobre a última imagem descrita.
 
 ## Privacidade
 
-- Nada é capturado sem que a pessoa acione o atalho e aceite o termo de uso.
-- Só a imagem identificada é enviada, nunca a página inteira. No modo contextual, também vão o texto alternativo, a legenda e um trecho da publicação.
+- Nada é capturado sem que a pessoa acione o atalho.
+- No modo padrão, a imagem não sai do computador.
+- Nos modos opcionais, Gemini ou servidor próprio, a imagem só é enviada depois que a pessoa aceita o termo. Vai só a imagem identificada, nunca a página inteira. No nível contextual, também vão o texto alternativo, a legenda e um trecho da publicação.
 - A última imagem fica só na memória do navegador, até ele ser fechado.
-- Cada pessoa usa a própria chave do Gemini, que fica guardada no computador dela.
+- No modo Gemini, cada pessoa usa a própria chave, que fica guardada no computador dela.
 
 No plano gratuito do Gemini, o Google informa que pode usar o conteúdo enviado para melhorar os produtos dele. Evite descrever documentos e outras imagens sigilosas.
 
@@ -42,17 +46,19 @@ No plano gratuito do Gemini, o Google informa que pode usar o conteúdo enviado 
 1. Baixe este repositório: **Code > Download ZIP** e extraia.
 2. No Chrome, abra `chrome://extensions` e ative o **Modo do desenvolvedor**.
 3. Escolha **Carregar sem compactação** e selecione a pasta extraída.
-4. Nas opções da extensão, aceite o termo e salve sua chave do Gemini. A própria página explica como criar a chave.
+4. Nas opções da extensão, ative **Baixar inteligência artificial local**. O download é feito uma vez só e ocupa cerca de 4 GB.
 
-Requer o Chrome 116 ou mais recente.
+Requer o Chrome 116 ou mais recente. A descrição local requer o Chrome 138 ou mais recente, 22 GB livres no disco e uma placa de vídeo com mais de 4 GB de memória, ou 16 GB de memória RAM. Para usar o Gemini, escolha esse modo nas opções, aceite o termo e salve sua chave.
 
 ## Tecnologias
 
-JavaScript sem frameworks, Chrome Extensions (Manifest V3) e API do Gemini.
+JavaScript sem frameworks, Chrome Extensions (Manifest V3), IA embutida do Chrome (Prompt API e Translator API) e API do Gemini.
 
 ## Limitações
 
-- Versão 0.4.0, em desenvolvimento.
+- Versão 0.7.0, em teste. Ainda não foi testada com o NVDA nem publicada na Chrome Web Store.
+- A IA local descreve em inglês e a extensão traduz, o que pode gerar algumas palavras estranhas.
+- A primeira descrição local demora mais, porque o modelo precisa ser carregado.
 - As descrições são geradas por IA e podem conter erros.
 - Ainda não descreve imagens dentro de quadros incorporados (iframes).
 - O Chrome não deixa extensões funcionarem em algumas páginas, como as de configuração e a Chrome Web Store.

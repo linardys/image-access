@@ -2,6 +2,7 @@
 
 // Versão 3: a imagem passa a ir direto ao Google (Gemini) com a chave do usuário;
 // o termo mudou, então quem aceitou versões anteriores precisa aceitar de novo.
+// Só vale para os modos 'gemini' e 'servidor': no modo 'local' a imagem não sai do computador.
 export const CONSENT_VERSION = 3;
 
 export const GEMINI_MODELS = Object.freeze([
@@ -14,7 +15,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   consentVersion: 0, // 0 = termo ainda não aceito
   allowProminentFallback: true,
   verbosity: 'completo', // 'completo' | 'curto'
-  connectionMode: 'gemini', // 'gemini' (direto, chave do usuário) | 'servidor' (backend ImageAccess)
+  connectionMode: 'local', // 'local' (IA do Chrome) | 'gemini' (chave do usuário) | 'servidor' (backend ImageAccess)
   geminiModel: 'gemini-3.5-flash-lite',
   backendUrl: 'http://localhost:8000', // usado só no modo 'servidor'; vazio = só diagnóstico
   clientToken: '',
@@ -70,6 +71,12 @@ export async function setGeminiKey(key) {
   const k = String(key || '').trim();
   if (k) await chrome.storage.local.set({ geminiApiKey: k });
   else await chrome.storage.local.remove('geminiApiKey');
+}
+
+/** Quem já usava o Gemini antes da versão 0.7.0 continua nele, em vez de mudar de modo sem saber. */
+export async function keepGeminiForExistingUsers() {
+  const { connectionMode } = await chrome.storage.sync.get('connectionMode');
+  if (!connectionMode && (await getGeminiKey())) await saveSettings({ connectionMode: 'gemini' });
 }
 
 // Somente para os testes automatizados: aponta para um Gemini falso. Não há opção na interface.

@@ -91,22 +91,23 @@ export async function fetchOriginal(url) {
   if (!/^https?:$/.test(parsed.protocol)) throw new CaptureError('IMAGE_UNAVAILABLE', 'Protocolo não suportado');
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
-  let res;
+  let blob;
   try {
-    res = await fetch(parsed.href, { credentials: 'omit', mode: 'cors', cache: 'force-cache', signal: ctrl.signal });
+    const res = await fetch(parsed.href, { credentials: 'omit', mode: 'cors', cache: 'force-cache', signal: ctrl.signal });
+    if (res.status === 401 || res.status === 403) throw new CaptureError('IMAGE_PROTECTED', `HTTP ${res.status}`);
+    if (!res.ok) throw new CaptureError('IMAGE_UNAVAILABLE', `HTTP ${res.status}`);
+    const type = (res.headers.get('content-type') || '').toLowerCase();
+    if (!type.startsWith('image/')) throw new CaptureError('IMAGE_UNAVAILABLE', `Tipo ${type}`);
+    if (type.includes('svg')) throw new CaptureError('IMAGE_UNAVAILABLE', 'SVG não decodificável no service worker');
+    const len = Number(res.headers.get('content-length') || 0);
+    if (len > MAX_DOWNLOAD_BYTES) throw new CaptureError('IMAGE_UNAVAILABLE', 'Imagem grande demais');
+    blob = await res.blob(); // dentro do limite de tempo: o download pode parar no meio
   } catch (e) {
+    if (e instanceof CaptureError) throw e;
     throw new CaptureError(e.name === 'AbortError' ? 'TIMEOUT' : 'IMAGE_PROTECTED', String(e.message || e));
   } finally {
     clearTimeout(timer);
   }
-  if (res.status === 401 || res.status === 403) throw new CaptureError('IMAGE_PROTECTED', `HTTP ${res.status}`);
-  if (!res.ok) throw new CaptureError('IMAGE_UNAVAILABLE', `HTTP ${res.status}`);
-  const type = (res.headers.get('content-type') || '').toLowerCase();
-  if (!type.startsWith('image/')) throw new CaptureError('IMAGE_UNAVAILABLE', `Tipo ${type}`);
-  if (type.includes('svg')) throw new CaptureError('IMAGE_UNAVAILABLE', 'SVG não decodificável no service worker');
-  const len = Number(res.headers.get('content-length') || 0);
-  if (len > MAX_DOWNLOAD_BYTES) throw new CaptureError('IMAGE_UNAVAILABLE', 'Imagem grande demais');
-  const blob = await res.blob();
   if (blob.size > MAX_DOWNLOAD_BYTES) throw new CaptureError('IMAGE_UNAVAILABLE', 'Imagem grande demais');
   let bitmap;
   try {

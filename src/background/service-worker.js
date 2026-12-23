@@ -1,12 +1,14 @@
 // ImageAccess AI — Background service worker (Manifest V3).
 //
 // Fluxo: atalho -> injeção do content script -> identificação -> captura ->
-// Gemini (direto, chave do usuário) ou servidor -> anúncio via live region. Também abre a janela de perguntas (RF08).
+// IA local do Chrome (padrão), Gemini ou servidor (opcionais) -> anúncio via live region. Também abre a janela de perguntas (RF08).
 
 import { ApiError } from '../shared/api-client.js';
 import { describe } from '../shared/describer.js';
-import { ErrorCode, Speech, buildDescriptionSpeech, buildDiagnosticSpeech } from '../shared/messages.js';
-import { addHistory, getGeminiKey, getSettings, hasConsent } from '../shared/settings.js';
+import {
+  ErrorCode, Speech, buildDescriptionSpeech, buildDiagnosticSpeech, buildPageInfo, buildPageOnlySpeech,
+} from '../shared/messages.js';
+import { addHistory, getGeminiKey, getSettings, hasConsent, keepGeminiForExistingUsers } from '../shared/settings.js';
 import { CaptureError, captureRegion, fetchOriginal, fromDataUrl } from './capture.js';
 
 const CONTENT_FILES = [
@@ -55,7 +57,8 @@ async function captureImage(tab, located) {
       log('Original indisponível, usando recorte de tela:', e.code || e.message);
     }
   }
-  // 3) Recorte da área visível.
+  // 3) Recorte da área visível. Se a imagem não carregou, o recorte só mostraria o ícone de erro.
+  if (located.info.kind === 'img' && !located.loaded) throw new CaptureError(ErrorCode.IMAGE_UNAVAILABLE, 'Não carregou');
   if (!located.cropRect) throw new CaptureError(ErrorCode.CAPTURE_FAILED, 'Sem área visível');
   return captureRegion(tab.windowId, located.cropRect, located.viewport);
 }
@@ -94,12 +97,13 @@ async function describeActiveImage(tab) {
 
   const settings = await getSettings();
   if (!settings.enabled) return speak(tabId, Speech.errors.DISABLED);
-  if (!hasConsent(settings)) {
+  const local = settings.connectionMode === 'local';
+  if (!local && !hasConsent(settings)) {
     await speak(tabId, Speech.errors.CONSENT_REQUIRED);
     chrome.runtime.openOptionsPage();
     return;
   }
-  if (settings.connectionMode !== 'servidor' && !(await getGeminiKey())) {
+  if (settings.connectionMode === 'gemini' && !(await getGeminiKey())) {
     await speak(tabId, Speech.errors.NO_API_KEY);
     chrome.runtime.openOptionsPage();
     return;
@@ -132,7 +136,7 @@ async function describeActiveImage(tab) {
     } catch (e) {
       const code = e instanceof CaptureError ? e.code : ErrorCode.CAPTURE_FAILED;
       log('Falha na captura:', code);
-      return speak(tabId, Speech.errors[code] || Speech.errors.CAPTURE_FAILED);
+      return speak(tabId, buildPageOnlySpeech({ ...located, reason: Speech.errors[code] || Speech.errors.CAPTURE_FAILED }));
     }
 
     // Guardada apenas em memória (storage.session é apagado ao fechar o navegador).
@@ -173,7 +177,8 @@ async function describeActiveImage(tab) {
       const code = e instanceof ApiError ? e.code : ErrorCode.AI_UNAVAILABLE;
       log('Falha no serviço de descrição:', code);
       await record(settings, { status: code, mode: settings.descriptionLevel, host: located.page.host });
-      return speak(tabId, Speech.errors[code] || Speech.errors.AI_UNAVAILABLE);
+      const reason = Speech.errors[code] || Speech.errors.AI_UNAVAILABLE;
+      return speak(tabId, local ? buildPageOnlySpeech({ ...located, reason }) : reason);
     } finally {
       clearTimeout(stillTimer);
     }
@@ -187,7 +192,15 @@ async function describeActiveImage(tab) {
     });
     await speak(
       tabId,
-      buildDescriptionSpeech({ result, alt: located.alt, method: located.method, verbosity: settings.verbosity }),
+      buildDescriptionSpeech({
+        result,
+        alt: located.alt,
+        method: located.method,
+        relation: located.relation,
+        verbosity: settings.verbosity,
+        // A IA local não recebe o texto da página: no modo contextual ele é lido à parte.
+        pageInfo: local && settings.descriptionLevel === 'contextual' ? buildPageInfo(located) : '',
+      }),
       settings.language
     );
   } catch (e) {
@@ -233,4 +246,5 @@ chrome.action.onClicked.addListener((tab) => describeActiveImage(tab));
 
 chrome.runtime.onInstalled.addListener((details) => {
   if (details.reason === 'install') chrome.runtime.openOptionsPage();
+  else if (details.reason === 'update') keepGeminiForExistingUsers();
 });

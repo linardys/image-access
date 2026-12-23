@@ -63,7 +63,7 @@ $('ask-form').addEventListener('submit', async (ev) => {
   } catch (e) {
     const code = e instanceof ApiError ? e.code : 'AI_UNAVAILABLE';
     announce(Speech.errors[code] || Speech.errors.AI_UNAVAILABLE);
-    if (code === 'NO_API_KEY' || code === 'INVALID_KEY') chrome.runtime.openOptionsPage();
+    if (['NO_API_KEY', 'INVALID_KEY', 'CONSENT_REQUIRED', 'LOCAL_NOT_READY'].includes(code)) chrome.runtime.openOptionsPage();
   } finally {
     busy = false;
     $('ask').disabled = false;

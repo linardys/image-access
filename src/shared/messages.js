@@ -23,6 +23,9 @@ export const ErrorCode = Object.freeze({
   INVALID_KEY: 'INVALID_KEY',
   INVALID_MODEL: 'INVALID_MODEL',
   NO_SERVICE: 'NO_SERVICE',
+  LOCAL_UNSUPPORTED: 'LOCAL_UNSUPPORTED',
+  LOCAL_NOT_READY: 'LOCAL_NOT_READY',
+  LOCAL_FAILED: 'LOCAL_FAILED',
 });
 
 export const Speech = Object.freeze({
@@ -42,7 +45,7 @@ export const Speech = Object.freeze({
     RATE_LIMITED: 'Limite de solicitações atingido. Aguarde alguns instantes.',
     RESTRICTED_PAGE: 'O Chrome não permite que extensões leiam esta página.',
     CONSENT_REQUIRED:
-      'Antes do primeiro uso, é preciso aceitar o termo de privacidade do ImageAccess AI. A página de opções foi aberta.',
+      'Para enviar imagens pela internet, é preciso aceitar o termo de privacidade do ImageAccess AI. A página de opções foi aberta.',
     DISABLED: 'O ImageAccess AI está desativado nas opções.',
     BUSY: 'Já existe uma análise em andamento nesta aba.',
     IMAGE_IN_FRAME:
@@ -53,6 +56,9 @@ export const Speech = Object.freeze({
     INVALID_KEY: 'A chave do Gemini é inválida ou não tem permissão. Verifique a chave nas opções da extensão.',
     INVALID_MODEL: 'O modelo do Gemini escolhido não está disponível para a sua chave. Escolha outro nas opções.',
     NO_SERVICE: 'Endereço do servidor não configurado nas opções.',
+    LOCAL_UNSUPPORTED: 'Este computador não é compatível com a descrição local.',
+    LOCAL_NOT_READY: 'Para ter a descrição visual, baixe a inteligência artificial local nas opções da extensão.',
+    LOCAL_FAILED: 'A descrição local falhou. Tente novamente.',
   },
 });
 
@@ -123,19 +129,56 @@ function sentence(s) {
   return /[.!?…]$/.test(t) ? t : t + '.';
 }
 
+/** Aviso quando a imagem não é exatamente a do foco. Vazio se a associação é direta. Função pura. */
+export function targetNotice({ method, relation }) {
+  if (method === 'destaque') return 'Atenção: imagem escolhida pela visibilidade, não pelo foco.';
+  const where = { ponteiro: 'do mouse', selecao: 'da seleção' }[method] || 'do foco';
+  if (relation === 'grupo') return `Imagem do mesmo item ${where}.`;
+  if (relation === 'proxima') return `Atenção: imagem próxima ${where}. Pode não ser a que você procura.`;
+  if (method === 'ponteiro') return 'Imagem na posição do mouse.';
+  return '';
+}
+
+/** O que a própria página informa sobre a imagem. Vazio se não informa nada. Função pura. */
+export function buildPageInfo({ info, alt }) {
+  const parts = [];
+  if (alt && alt.text) parts.push('Texto alternativo: ' + sentence(alt.text));
+  const { caption, postText } = info.context;
+  if (caption) parts.push('Legenda: ' + sentence(caption));
+  const label = info.container && info.container.label;
+  if (label && label !== (alt && alt.text)) {
+    parts.push((info.container.type === 'link' ? 'Dentro do link: ' : 'Dentro do botão: ') + sentence(label));
+  }
+  if (postText) parts.push('Texto da publicação: ' + sentence(postText.slice(0, 300)));
+  return parts.join(' ');
+}
+
+/** Anúncio sem IA: deixa claro que não é uma descrição visual. Função pura. */
+export function buildPageOnlySpeech({ reason, info, alt, method, relation }) {
+  const page = buildPageInfo({ info, alt });
+  return [
+    targetNotice({ method, relation }),
+    'Sem descrição visual.',
+    page ? `Apenas informações da página. ${page}` : 'A página não informa nada sobre esta imagem.',
+    reason,
+  ].filter(Boolean).join(' ');
+}
+
 /**
  * Monta o anúncio final com a descrição da IA (Fase 3). Função pura.
- * @param {{result: object, alt: {status: string}, method: string, verbosity: string}} p
+ * @param {{result: object, alt: {status: string}, method: string, relation: string, verbosity: string}} p
  */
-export function buildDescriptionSpeech({ result, alt, method, verbosity }) {
+export function buildDescriptionSpeech({ result, alt, method, relation, verbosity, pageInfo }) {
   const parts = [];
-  if (method === 'destaque') parts.push('Atenção: imagem escolhida pela visibilidade, não pelo foco.');
+  const notice = targetNotice({ method, relation });
+  if (notice) parts.push(notice);
   if (result.no_relevant_content) {
     parts.push(Speech.errors.NO_VISUAL_CONTENT);
     if (result.description) parts.push(sentence(result.description));
     return parts.join(' ');
   }
   parts.push('Descrição da imagem: ' + sentence(result.description));
+  if (pageInfo) parts.push('Informações da página. ' + pageInfo);
   if (verbosity !== 'curto') {
     if (result.uncertainty) parts.push('Observação: ' + sentence(result.uncertainty));
     if (alt && ALT_SHORT[alt.status]) parts.push(capitalize(ALT_SHORT[alt.status]) + '.');
